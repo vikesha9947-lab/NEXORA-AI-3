@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nexora AI - study desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+{% macro result_pane(id, title, name, empty) %}
+  <div class="pane result">
+    <div class="pane-bar">
+      <span class="pane-title">{{ title }}</span>
+      <span class="pane-actions">
+        <button type="button" class="link" data-copy="{{ id }}">Copy</button>
+        <button type="button" class="link" data-download="{{ id }}" data-name="{{ name }}">Download .txt</button>
+      </span>
+    </div>
+    <article class="out md" id="{{ id }}" aria-live="polite"><p class="empty">{{ empty }}</p></article>
+  </div>
+{% endmacro %}
+
+{% macro source_pane(id, label, rows=12) %}
+  <div class="pane-bar">
+    <label for="{{ id }}">{{ label }}</label>
+    <button type="button" class="link" data-load="{{ id }}">Use selected document</button>
+  </div>
+  <textarea id="{{ id }}" rows="{{ rows }}" maxlength="40000" data-count="{{ id }}-count" placeholder="Paste text here, or load a document from your library."></textarea>
+  <div class="count" id="{{ id }}-count">0 / 40,000</div>
+{% endmacro %}
+
+<div class="shell">
+  <aside class="rail">
+    <a class="brand" href="#summarize"><span class="hl">Nexora</span><small>study desk</small></a>
+    <nav id="nav" aria-label="Tools">
+      <a href="#summarize" data-tool="summarize"><span>Summarize</span></a>
+      <a href="#examfocus" data-tool="examfocus"><span>ExamFocus</span></a>
+      <a href="#ask" data-tool="ask"><span>Ask a document</span></a>
+      <a href="#quiz" data-tool="quiz"><span>Quiz</span></a>
+      <a href="#flashcards" data-tool="flashcards"><span>Flashcards</span></a>
+      <a href="#compare" data-tool="compare"><span>Compare</span></a>
+      <a href="#history" data-tool="history"><span>History</span></a>
+    </nav>
+    <div class="rail-foot">
+      <button type="button" id="themeBtn" class="link">Dark mode</button>
+    </div>
+  </aside>
+
+  <main id="main" tabindex="-1">
+    <div id="banner" class="banner" role="status" hidden></div>
+
+    <section class="library" aria-labelledby="lib-title">
+      <div class="lib-head">
+        <h2 id="lib-title">Your documents</h2>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".pdf,.docx,.txt" hidden>
+          <span id="drop-text">Add PDF, DOCX or TXT (drop a file here)</span>
+        </label>
+      </div>
+      <ul class="chips" id="chips" aria-label="Documents"></ul>
+      <p class="empty" id="lib-empty">No documents yet. Add one to ask questions about it or build a quiz from it.</p>
+    </section>
+
+    <!-- Summarize -->
+    <section class="tool" data-tool="summarize" hidden>
+      <header class="tool-head"><h1>Summarize</h1><p>Turn long text into a short, faithful summary in your language.</p></header>
+      <div class="split">
+        <div class="pane source">
+          {{ source_pane('sum-text', 'Source text', 14) }}
+          <div class="options">
+            <label>Length
+              <select id="sum-length"><option value="short">Short</option><option value="medium" selected>Medium</option><option value="detailed">Detailed</option></select>
+            </label>
+            <label>Language
+              <select id="sum-lang">{% for l in languages %}<option>{{ l }}</option>{% endfor %}</select>
+            </label>
+          </div>
+          <button type="button" class="primary" id="sum-run">Summarize</button>
+        </div>
+        {{ result_pane('sum-out', 'Summary', 'summary', 'Your summary will appear here.') }}
+      </div>
+    </section>
+
+    <!-- ExamFocus -->
+    <section class="tool" data-tool="examfocus" hidden>
+      <header class="tool-head"><h1>ExamFocus</h1><p>Key points, definitions, practice questions and a revision checklist from your notes. Questions are practice only, not predictions.</p></header>
+      <div class="split">
+        <div class="pane source">
+          {{ source_pane('exam-text', 'Study notes', 14) }}
+          <div class="options">
+            <label>Language
+              <select id="exam-lang">{% for l in languages %}<option>{{ l }}</option>{% endfor %}</select>
+            </label>
+          </div>
+          <button type="button" class="primary" id="exam-run">Build study pack</button>
+        </div>
+        {{ result_pane('exam-out', 'Study pack', 'study-pack', 'Your study pack will appear here.') }}
+      </div>
+    </section>
+
+    <!-- Ask -->
+    <section class="tool" data-tool="ask" hidden>
+      <header class="tool-head"><h1>Ask a document</h1><p id="ask-sub">Answers come only from the selected document, with the passages and pages they were taken from.</p></header>
+      <div class="chat">
+        <div class="thread" id="thread" aria-live="polite">
+          <p class="empty" id="thread-empty">Select a document above, then ask a question.</p>
+        </div>
+        <div class="composer">
+          <label for="ask-input" class="sr">Your question</label>
+          <textarea id="ask-input" rows="2" maxlength="2000" placeholder="Ask something the document answers..."></textarea>
+          <button type="button" class="primary" id="ask-run">Ask</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz -->
+    <section class="tool" data-tool="quiz" hidden>
+      <header class="tool-head"><h1>Quiz</h1><p>Multiple-choice practice. Pick an answer to see the explanation.</p></header>
+      <div class="split">
+        <div class="pane source">
+          {{ source_pane('quiz-text', 'Study content', 12) }}
+          <div class="options">
+            <label>Questions
+              <select id="quiz-count"><option>5</option><option selected>8</option><option>10</option><option>15</option></select>
+            </label>
+            <label>Difficulty
+              <select id="quiz-level"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select>
+            </label>
+          </div>
+          <button type="button" class="primary" id="quiz-run">Make quiz</button>
+        </div>
+        <div class="pane result">
+          <div class="pane-bar"><span class="pane-title">Questions</span><span class="score" id="quiz-score"></span></div>
+          <div class="out" id="quiz-out"><p class="empty">Your quiz will appear here.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Flashcards -->
+    <section class="tool" data-tool="flashcards" hidden>
+      <header class="tool-head"><h1>Flashcards</h1><p>Flip through key terms and answers. Use the arrow keys and space bar.</p></header>
+      <div class="split">
+        <div class="pane source">
+          {{ source_pane('cards-text', 'Study content', 12) }}
+          <div class="options">
+            <label>Cards
+              <select id="cards-count"><option>8</option><option selected>12</option><option>20</option><option>30</option></select>
+            </label>
+          </div>
+          <button type="button" class="primary" id="cards-run">Make flashcards</button>
+        </div>
+        <div class="pane result">
+          <div class="pane-bar"><span class="pane-title">Cards</span><span class="score" id="cards-pos"></span></div>
+          <div class="out" id="cards-out"><p class="empty">Your flashcards will appear here.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compare -->
+    <section class="tool" data-tool="compare" hidden>
+      <header class="tool-head"><h1>Compare</h1><p>See what two texts share, where they differ, and what only one of them says.</p></header>
+      <div class="split">
+        <div class="pane source">
+          {{ source_pane('cmp-a', 'First text', 7) }}
+          {{ source_pane('cmp-b', 'Second text', 7) }}
+          <button type="button" class="primary" id="cmp-run">Compare</button>
+        </div>
+        {{ result_pane('cmp-out', 'Comparison', 'comparison', 'Your comparison will appear here.') }}
+      </div>
+    </section>
+
+    <!-- History -->
+    <section class="tool" data-tool="history" hidden>
+      <header class="tool-head"><h1>History</h1><p>Everything you generated in this browser.</p></header>
+      <div class="stats" id="stats"></div>
+      <div class="hist-bar">
+        <a class="link" href="/api/history/export" download>Export all as Markdown</a>
+        <button type="button" class="link danger" id="hist-clear">Clear history</button>
+      </div>
+      <ul class="hist" id="hist"></ul>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="{{ url_for('static', filename='vendor/marked.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='vendor/purify.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
